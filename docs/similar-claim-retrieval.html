@@ -1,0 +1,306 @@
+<title>Similar-Claim Retrieval</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one wide two-lane flow diagram (write path above, read path below), then parameter table and guardrail notes */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #56636f;
+  --line: #3b4a58;
+  --rule: #d5dce2;
+  --lane: #eef2f5;
+  --accent: #0f6e78;
+  --n-event: #dcecf7;
+  --n-proc: #ffffff;
+  --n-store: #dcefe2;
+  --n-llm: #e8e2f6;
+  --n-guard: #f8e1df;
+  --guard-line: #a4372c;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11171d; --surface: #182029; --fg: #e3e9ee; --muted: #98a6b2; --line: #9fb0be; --rule: #2c3844; --lane: #151d25; --accent: #5cc2cc;
+    --n-event: #1b3346; --n-proc: #1c2630; --n-store: #1b3a2a; --n-llm: #2e2748; --n-guard: #46221f; --guard-line: #ef8a7e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11171d; --surface: #182029; --fg: #e3e9ee; --muted: #98a6b2; --line: #9fb0be; --rule: #2c3844; --lane: #151d25; --accent: #5cc2cc;
+  --n-event: #1b3346; --n-proc: #1c2630; --n-store: #1b3a2a; --n-llm: #2e2748; --n-guard: #46221f; --guard-line: #ef8a7e;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 40px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.15; text-wrap: balance; font-weight: 700; }
+.lede { margin: 0; max-width: 70ch; color: var(--muted); }
+code { font-family: var(--font-mono); font-size: .88em; }
+.figure { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow-x: auto; }
+.figure svg { display: block; min-width: 980px; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
+h2 { margin: 0 0 12px; font-size: 18px; text-wrap: balance; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; }
+.cols > section { min-width: 0; }
+.cols ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+.source { font-size: 13px; color: var(--muted); }
+
+/* SVG */
+svg text { font-family: var(--font-sans); fill: var(--fg); }
+svg .lane { fill: var(--lane); stroke: var(--rule); stroke-width: 1.5; }
+svg .lane-title { font-size: 16px; font-weight: 700; }
+svg .lane-sub { font-size: 12.5px; fill: var(--muted); }
+svg .t { font-size: 14px; font-weight: 600; }
+svg .s { font-size: 12px; fill: var(--muted); }
+svg .m { font-family: var(--font-mono); font-size: 11.5px; fill: var(--muted); }
+svg .mt { font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+svg .el { font-size: 11.5px; fill: var(--muted); font-style: italic; }
+svg .node { stroke: var(--line); stroke-width: 1.3; }
+svg .ev { fill: var(--n-event); }
+svg .pr { fill: var(--n-proc); }
+svg .st { fill: var(--n-store); }
+svg .llm { fill: var(--n-llm); }
+svg .gd { fill: var(--n-guard); stroke: var(--guard-line); }
+svg .edge { stroke: var(--line); stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+svg .dash { stroke-dasharray: 6 5; }
+svg .read { stroke: var(--accent); stroke-width: 2; }
+svg .pill { fill: var(--surface); stroke: var(--accent); stroke-width: 1.2; }
+svg .pill-t { font-family: var(--font-mono); font-size: 11.5px; fill: var(--accent); font-weight: 600; }
+svg #arr path { fill: var(--line); }
+svg #arr-a path { fill: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .figure { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">fraud-service · ADR-014 · skill.md §12.1</div>
+    <h1>Similar-claim retrieval (RAG) architecture</h1>
+    <p class="lede">Claim events build a sanitized narrative index in the Azure Blob container <code>fraud-narratives</code>. When a claim is assessed, the five closest past narratives above the similarity threshold go to the Fraud Detection Agent (gpt-5-nano on Microsoft Foundry) as untrusted context. The result is advisory: rules and the adjuster's decision stay authoritative.</p>
+  </header>
+
+  <div class="figure" role="figure" aria-label="Two-lane architecture diagram: asynchronous indexing above, assessment-time retrieval below">
+    <svg viewBox="0 0 1200 790" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z"/></marker>
+        <marker id="arr-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z"/></marker>
+      </defs>
+
+      <!-- Lane A: indexing -->
+      <rect x="20" y="20" width="1160" height="370" rx="12" class="lane"/>
+      <text x="44" y="52" class="lane-title">1 · Indexing (write path, asynchronous)</text>
+      <text x="44" y="72" class="lane-sub">Runs in the fraud consumer. Never blocks claim submission. Failures follow consumer retry and dead-letter.</text>
+      <rect x="958" y="38" width="196" height="26" rx="13" class="pill"/>
+      <text x="1056" y="55" text-anchor="middle" class="pill-t">gated by RAG_ENABLED</text>
+
+      <!-- A1 claim-service -->
+      <rect x="40" y="100" width="160" height="76" rx="8" class="node ev"/>
+      <text x="120" y="127" text-anchor="middle" class="t">claim-service</text>
+      <text x="120" y="147" text-anchor="middle" class="m">claim.submitted</text>
+      <text x="120" y="163" text-anchor="middle" class="m">claim.status_changed</text>
+      <!-- A2 bus -->
+      <rect x="240" y="100" width="130" height="76" rx="8" class="node ev"/>
+      <text x="305" y="127" text-anchor="middle" class="t">Event bus</text>
+      <text x="305" y="147" text-anchor="middle" class="s">at-least-once</text>
+      <text x="305" y="163" text-anchor="middle" class="s">retry + DLQ</text>
+      <!-- A3 consumer -->
+      <rect x="420" y="100" width="170" height="76" rx="8" class="node pr"/>
+      <text x="505" y="127" text-anchor="middle" class="t">Index consumer</text>
+      <text x="505" y="147" text-anchor="middle" class="s">idempotent by event_id</text>
+      <text x="505" y="163" text-anchor="middle" class="s">off the submit path</text>
+      <!-- A4 screen -->
+      <rect x="640" y="100" width="180" height="76" rx="8" class="node gd"/>
+      <text x="730" y="127" text-anchor="middle" class="t">Screen + redact</text>
+      <text x="730" y="147" text-anchor="middle" class="m">prompt_safety.screen()</text>
+      <text x="730" y="163" text-anchor="middle" class="s">strip direct identifiers</text>
+      <!-- A5 vectorizer -->
+      <rect x="870" y="100" width="190" height="76" rx="8" class="node pr"/>
+      <text x="965" y="127" text-anchor="middle" class="t">EmbeddingClient v1</text>
+      <text x="965" y="147" text-anchor="middle" class="s">hashed word + char n-grams</text>
+      <text x="965" y="163" text-anchor="middle" class="s">local, offline, normalized</text>
+
+      <!-- Outcome label -->
+      <rect x="420" y="220" width="170" height="76" rx="8" class="node pr"/>
+      <text x="505" y="247" text-anchor="middle" class="t">Outcome label</text>
+      <text x="505" y="267" text-anchor="middle" class="m">APPROVED · REJECTED</text>
+      <text x="505" y="283" text-anchor="middle" class="s">reason is never stored</text>
+
+      <!-- Index cylinder -->
+      <path d="M815 230 V294 A150 10 0 0 0 1115 294 V230" class="node st"/>
+      <ellipse cx="965" cy="230" rx="150" ry="10" class="node st"/>
+      <text x="965" y="260" text-anchor="middle" class="mt">Azure Blob · fraud-narratives</text>
+      <text x="965" y="278" text-anchor="middle" class="s">one JSON blob per claim under hng-v1/</text>
+      <text x="965" y="294" text-anchor="middle" class="s">sanitized text · vector · type · outcome</text>
+
+      <!-- Pending cylinder -->
+      <path d="M640 318 V356 A85 8 0 0 0 810 356 V318" class="node st"/>
+      <ellipse cx="725" cy="318" rx="85" ry="8" class="node st"/>
+      <text x="725" y="342" text-anchor="middle" class="mt" style="font-size:12px">pending_claim_outcomes</text>
+      <text x="725" y="358" text-anchor="middle" class="s">fraud.db · early status</text>
+
+      <!-- Lane A edges -->
+      <path d="M200 138 H238" class="edge"/>
+      <path d="M370 138 H418" class="edge"/>
+      <path d="M590 138 H638" class="edge"/>
+      <text x="614" y="130" text-anchor="middle" class="el">submitted</text>
+      <path d="M820 138 H868" class="edge"/>
+      <path d="M965 176 V218" class="edge"/>
+      <text x="975" y="202" class="el">upsert</text>
+      <path d="M505 176 V218" class="edge"/>
+      <text x="514" y="202" class="el">status_changed</text>
+      <path d="M590 258 H813" class="edge"/>
+      <text x="700" y="250" text-anchor="middle" class="el">attach terminal label</text>
+      <path d="M470 296 V338 H638" class="edge"/>
+      <text x="480" y="330" class="el">not indexed yet</text>
+      <path d="M810 338 H900 V306" class="edge dash"/>
+      <text x="855" y="372" text-anchor="middle" class="el">applied on index, then deleted</text>
+
+      <!-- Lane B: assessment -->
+      <rect x="20" y="410" width="1160" height="362" rx="12" class="lane"/>
+      <text x="44" y="442" class="lane-title">2 · Assessment (read path)</text>
+      <text x="44" y="462" class="lane-sub">Retrieval adds context and never decides. Flag off or retrieval error: assessment runs with no similar claims.</text>
+      <rect x="958" y="428" width="196" height="26" rx="13" class="pill"/>
+      <text x="1056" y="445" text-anchor="middle" class="pill-t">gated by RAG_ENABLED</text>
+
+      <!-- B row 1 -->
+      <rect x="40" y="500" width="150" height="76" rx="8" class="node ev"/>
+      <text x="115" y="527" text-anchor="middle" class="t">Assessment job</text>
+      <text x="115" y="547" text-anchor="middle" class="s">per submitted claim</text>
+      <text x="115" y="563" text-anchor="middle" class="s">in fraud consumer</text>
+
+      <rect x="215" y="500" width="170" height="76" rx="8" class="node pr"/>
+      <text x="300" y="527" text-anchor="middle" class="t">Deterministic rules</text>
+      <text x="300" y="547" text-anchor="middle" class="s">always run first</text>
+      <text x="300" y="563" text-anchor="middle" class="s">authoritative</text>
+
+      <rect x="420" y="500" width="170" height="76" rx="8" class="node pr"/>
+      <text x="505" y="527" text-anchor="middle" class="t">Query vector</text>
+      <text x="505" y="547" text-anchor="middle" class="s">screened current text</text>
+      <text x="505" y="563" text-anchor="middle" class="s">same vectorizer version</text>
+
+      <rect x="630" y="500" width="170" height="76" rx="8" class="node pr"/>
+      <text x="715" y="527" text-anchor="middle" class="t">Top-5 cosine search</text>
+      <text x="715" y="547" text-anchor="middle" class="m">score ≥ 0.85</text>
+      <text x="715" y="563" text-anchor="middle" class="s">in memory · 60 s blob cache</text>
+
+      <rect x="840" y="500" width="200" height="76" rx="8" class="node gd"/>
+      <text x="940" y="527" text-anchor="middle" class="t">Context builder</text>
+      <text x="940" y="547" text-anchor="middle" class="s">opaque refs, no claim IDs</text>
+      <text x="940" y="563" text-anchor="middle" class="m">&lt;similar_claims&gt; untrusted</text>
+
+      <!-- B row 2 -->
+      <rect x="840" y="640" width="200" height="76" rx="8" class="node llm"/>
+      <text x="940" y="667" text-anchor="middle" class="t">Fraud Detection Agent</text>
+      <text x="940" y="687" text-anchor="middle" class="s">gpt-5-nano · Foundry · prompt v2</text>
+      <text x="940" y="703" text-anchor="middle" class="m">may cite NARRATIVE_REUSE</text>
+
+      <rect x="630" y="640" width="170" height="76" rx="8" class="node gd"/>
+      <text x="715" y="667" text-anchor="middle" class="t">Output guard</text>
+      <text x="715" y="687" text-anchor="middle" class="s">ref must be a candidate</text>
+      <text x="715" y="703" text-anchor="middle" class="s">score ≥ threshold · max 1</text>
+
+      <rect x="420" y="640" width="170" height="76" rx="8" class="node pr"/>
+      <text x="505" y="667" text-anchor="middle" class="t">Noisy-OR score</text>
+      <text x="505" y="687" text-anchor="middle" class="s">rule + LLM indicators</text>
+      <text x="505" y="703" text-anchor="middle" class="m">NARRATIVE_REUSE w=0.45</text>
+
+      <rect x="215" y="640" width="170" height="76" rx="8" class="node ev"/>
+      <text x="300" y="667" text-anchor="middle" class="mt">fraud.assessed</text>
+      <text x="300" y="687" text-anchor="middle" class="s">advisory signal</text>
+      <text x="300" y="703" text-anchor="middle" class="s">+ retrieval_metadata</text>
+
+      <rect x="40" y="640" width="150" height="76" rx="8" class="node ev"/>
+      <text x="115" y="667" text-anchor="middle" class="t">claim-service</text>
+      <text x="115" y="687" text-anchor="middle" class="s">adjuster review</text>
+      <text x="115" y="703" text-anchor="middle" class="s">staff only</text>
+
+      <!-- Lane B edges -->
+      <path d="M190 538 H213" class="edge"/>
+      <path d="M385 538 H418" class="edge"/>
+      <path d="M590 538 H628" class="edge"/>
+      <path d="M800 538 H838" class="edge"/>
+      <path d="M940 576 V638" class="edge"/>
+      <text x="950" y="612" class="el">≤ 5 candidates</text>
+      <path d="M840 678 H802" class="edge"/>
+      <path d="M630 678 H592" class="edge"/>
+      <path d="M420 678 H387" class="edge"/>
+      <path d="M215 678 H192" class="edge"/>
+      <path d="M300 576 V606 H470 V638" class="edge"/>
+      <text x="385" y="600" text-anchor="middle" class="el">rule indicators</text>
+      <text x="700" y="744" text-anchor="middle" class="el">rejected indicators are dropped; the rest of the assessment stands</text>
+
+      <!-- Cross-lane read -->
+      <path d="M1080 302 V482 H760 V498" class="edge read" marker-end="url(#arr-a)"/>
+      <rect x="840" y="472" width="168" height="20" rx="4" fill="var(--lane)"/>
+      <text x="924" y="486" text-anchor="middle" class="pill-t">nearest-neighbour read</text>
+    </svg>
+  </div>
+
+  <div class="legend" aria-label="Legend">
+    <span><i class="sw" style="background:var(--n-event)"></i>Event or service boundary</span>
+    <span><i class="sw" style="background:var(--n-proc)"></i>Processing step</span>
+    <span><i class="sw" style="background:var(--n-store)"></i>Storage (Azure Blob index, fraud.db state)</span>
+    <span><i class="sw" style="background:var(--n-guard);border-color:var(--guard-line)"></i>Safety control</span>
+    <span><i class="sw" style="background:var(--n-llm)"></i>LLM</span>
+  </div>
+
+  <section>
+    <h2>Key parameters</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setting</th><th>Value</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td>RAG_ENABLED</td><td class="num">false</td><td>Off by default. When off, no vectors, index writes, backfill or retrieval; outcome events are acknowledged and discarded.</td></tr>
+          <tr><td>top_k</td><td class="num">5</td><td>Nearest entries considered, excluding the current claim. Stable tie-break on equal scores.</td></tr>
+          <tr><td>NARRATIVE_REUSE_MIN_SIMILARITY</td><td class="num">0.85</td><td>Cosine cut-off, constrained to [0, 1]. Candidates below it are not sent to the agent.</td></tr>
+          <tr><td>NARRATIVE_REUSE weight</td><td class="num">0.45</td><td>Contribution to the noisy-OR fraud score. Counted at most once per assessment.</td></tr>
+          <tr><td>Vectorizer</td><td class="num">v1</td><td>Fixed-size hashed word/character n-grams. Catches reused wording and story templates, not paraphrase. A change needs an ADR, an evaluation and a versioned re-index.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>What a candidate carries</h2>
+      <ul>
+        <li>Opaque per-prompt reference</li>
+        <li>Screened, redacted narrative</li>
+        <li>Claim type and similarity score</li>
+        <li><code>same_customer</code> flag, joined from fraud-service's own snapshots</li>
+        <li>Terminal outcome: <code>APPROVED</code>, <code>REJECTED</code> or unknown</li>
+      </ul>
+    </section>
+    <section>
+      <h2>What never leaves the index</h2>
+      <ul>
+        <li>Claim IDs and customer IDs</li>
+        <li>Original description and decision reasons</li>
+        <li>Names, contact details, registration or policy numbers</li>
+        <li>Any retrieval data on customer-facing APIs (BR-CLM-18)</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Guardrails</h2>
+      <ul>
+        <li>Retrieved text is treated as attacker-controlled and wrapped with <code>untrusted("similar_claims", …)</code>.</li>
+        <li>A past outcome is context, not fraud ground truth. It cannot trigger or suppress an indicator by itself.</li>
+        <li>No external embedding API, no cross-service DB reads, no separate knowledge service.</li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="source">Source: <code>docs/architecture.md</code> ADR-014 and <code>skill.md</code> §12.1. ADR-015 moves the index to Azure Blob and ADR-017 adds OpenAI-compatible Foundry models. Implemented in <code>services/fraud-service/app/narratives</code> and running against <code>insclaimstore10369</code>.</p>
+</div>

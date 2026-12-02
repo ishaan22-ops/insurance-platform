@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insurance-common"
+version = "0.1.0"
+description = "Cross-cutting library (logging, auth, events, errors) for the insurance platform"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.7",
+    "pyjwt>=2.9",
+    "pika>=1.3",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["insurance_common*"]

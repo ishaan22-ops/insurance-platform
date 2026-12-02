@@ -1,0 +1,20 @@
+[project]
+name = "notification-service"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "unit: service-layer tests with fakes, no I/O",
+    "integration: HTTP + SQLite tests",
+]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

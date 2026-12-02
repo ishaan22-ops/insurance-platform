@@ -1,0 +1,6 @@
+{
+  "_comment": "USD per million tokens, used for eval cost (NFR-10). Source: Anthropic list prices (Claude Opus 5.5: $4 input / $20 output). Re-check before relying on cost reports; a model missing here is reported with cost = null.",
+  "models": {
+    "claude-opus-5-5": {"input_per_mtok": 4.0, "output_per_mtok": 20.0}
+  }
+}

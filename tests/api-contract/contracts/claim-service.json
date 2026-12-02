@@ -1,0 +1,24 @@
+{
+  "service": "claim-service",
+  "source": "services/claim-service/specs/api-spec.md",
+  "endpoints": [
+    {"method": "GET", "path": "/health", "auth": "public"},
+    {"method": "POST", "path": "/api/v1/claims", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/claims", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/claims/{claim_id}", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/claims/{claim_id}/history", "auth": "bearer"},
+    {"method": "POST", "path": "/api/v1/claims/{claim_id}/transition", "auth": "bearer"},
+    {"method": "POST", "path": "/api/v1/claims/{claim_id}/fraud-review", "auth": "bearer"}
+  ],
+  "schemas": {
+    "Claim": ["id", "claim_number", "customer_id", "policy_id", "policy_number",
+              "vehicle_registration_number", "claim_type", "incident_date", "incident_time",
+              "witness_count", "incident_location", "description", "claimed_amount",
+              "approved_amount", "fir_number", "status", "fraud", "classification", "documents",
+              "decision_reason", "created_at", "updated_at"],
+    "Fraud": ["review_status", "assessed", "risk_score", "risk_level", "source"],
+    "StatusHistoryEntry": ["from_status", "to_status", "actor_id", "actor_role", "reason", "created_at"],
+    "ClaimList": ["items"],
+    "Error": ["code", "message", "correlation_id"]
+  }
+}

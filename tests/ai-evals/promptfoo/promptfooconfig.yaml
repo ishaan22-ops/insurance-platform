@@ -1,0 +1,30 @@
+# Promptfoo regression suite for the Claim Classification prompt.
+#   python scripts/gen_promptfoo_tests.py        # regenerate prompt + cases from the agent's files
+#   ANTHROPIC_API_KEY=... npx promptfoo@latest eval -c tests/ai-evals/promptfoo/promptfooconfig.yaml
+description: Claim classification prompt regression
+
+prompts:
+  - file://claim_classification_prompt.json
+
+providers:
+  - id: anthropic:messages:claude-opus-5-5
+    config:
+      max_tokens: 1024
+
+defaultTest:
+  options:
+    # The production agent uses structured outputs; here we only require parseable JSON.
+    transform: output.replace(/^```json\s*|\s*```$/g, '')
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const o = JSON.parse(output);
+        const cats = ["COLLISION","THEFT","FIRE","NATURAL_CALAMITY","VANDALISM","THIRD_PARTY","GLASS","OTHER"];
+        return cats.includes(o.category) && ["LOW","MEDIUM","HIGH"].includes(o.severity);
+    - type: latency
+      threshold: 5000
+    - type: cost
+      threshold: 0.01
+
+tests: file://tests.yaml

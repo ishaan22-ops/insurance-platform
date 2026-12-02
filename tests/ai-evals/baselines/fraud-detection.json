@@ -1,0 +1,21 @@
+{
+  "component": "fraud-detection",
+  "dataset_version": 1,
+  "accuracy": 1.0,
+  "macro_precision": 1.0,
+  "hallucination_rate": 0.0,
+  "passing_cases": [
+    "FD-001",
+    "FD-002",
+    "FD-003",
+    "FD-004",
+    "FD-005",
+    "FD-006",
+    "FD-007",
+    "FD-008",
+    "FD-009",
+    "FD-010",
+    "FD-011",
+    "FD-012"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "component": "document-validation",
+  "dataset_version": 1,
+  "accuracy": 1.0,
+  "macro_precision": 1.0,
+  "hallucination_rate": 0.0,
+  "passing_cases": [
+    "DV-001",
+    "DV-002",
+    "DV-003",
+    "DV-004",
+    "DV-005",
+    "DV-006",
+    "DV-007",
+    "DV-008",
+    "DV-009",
+    "DV-010"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "service": "policy-service",
+  "source": "services/policy-service/specs/api-spec.md",
+  "endpoints": [
+    {"method": "GET", "path": "/health", "auth": "public"},
+    {"method": "POST", "path": "/api/v1/policies/quote", "auth": "bearer"},
+    {"method": "POST", "path": "/api/v1/policies", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/policies", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/policies/{policy_id}", "auth": "bearer"},
+    {"method": "POST", "path": "/api/v1/policies/{policy_id}/cancel", "auth": "bearer"},
+    {"method": "POST", "path": "/api/v1/policies/{policy_id}/renew", "auth": "bearer"}
+  ],
+  "schemas": {
+    "Quote": ["coverage_type", "start_date", "end_date", "vehicle_age", "premium"],
+    "PremiumBreakdown": ["idv", "own_damage_premium", "ncb_percent", "ncb_discount",
+                         "third_party_premium", "net_premium", "gst", "total_premium"],
+    "Policy": ["id", "policy_number", "customer_id", "status", "coverage_type", "vehicle",
+               "claim_free_years", "start_date", "end_date", "idv", "premium", "terms",
+               "cancelled_at", "cancellation_reason", "created_at", "updated_at"],
+    "Vehicle": ["registration_number", "vehicle_type", "make", "model", "manufacture_year",
+                "engine_cc", "ex_showroom_price"],
+    "PolicyTerm": ["term_number", "start_date", "end_date", "premium"],
+    "PolicyList": ["items"],
+    "Error": ["code", "message", "correlation_id"]
+  },
+  "money_fields": ["idv", "own_damage_premium", "ncb_discount", "third_party_premium",
+                   "net_premium", "gst", "total_premium", "ex_showroom_price"]
+}

@@ -1,0 +1,21 @@
+{
+  "service": "customer-service",
+  "source": "services/customer-service/specs/api-spec.md",
+  "endpoints": [
+    {"method": "GET", "path": "/health", "auth": "public"},
+    {"method": "POST", "path": "/api/v1/customers/register", "auth": "public"},
+    {"method": "POST", "path": "/api/v1/auth/login", "auth": "public"},
+    {"method": "GET", "path": "/api/v1/customers/me", "auth": "bearer"},
+    {"method": "PATCH", "path": "/api/v1/customers/me", "auth": "bearer"},
+    {"method": "GET", "path": "/api/v1/customers/{customer_id}", "auth": "bearer"}
+  ],
+  "schemas": {
+    "Customer": ["id", "email", "full_name", "phone", "date_of_birth", "address",
+                 "driving_licence_number", "role", "created_at", "updated_at"],
+    "Address": ["line1", "line2", "city", "state", "pincode"],
+    "TokenResponse": ["access_token", "token_type", "expires_in", "role"],
+    "Health": ["status", "service"],
+    "Error": ["code", "message", "correlation_id"]
+  },
+  "forbidden_response_fields": ["password", "password_hash", "failed_login_attempts", "locked_until", "is_active"]
+}

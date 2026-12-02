@@ -1,0 +1,40 @@
+{
+  "component": "similar-claim-retrieval",
+  "version": 1,
+  "vectorizer": "hng-v1",
+  "notes": "Labelled narrative pairs for recall@5 (skill.md §12.1, FS-TC-28). Each query is a reused story template with small edits (places, times, amounts, a few words). Corpus distractors describe the same kind of incident in independent wording and must stay below the similarity threshold. Identifiers are fictitious.",
+  "corpus": [
+    {"id": "C01", "claim_type": "OWN_DAMAGE", "text": "While driving on the Western Express Highway near Andheri a truck suddenly changed lanes without indicator and hit the left side of my car. The left doors and side mirror are badly damaged. The truck driver ran away before I could note the number."},
+    {"id": "C02", "claim_type": "THEFT", "text": "I parked my car outside my building in Koramangala at around 11 pm and went to sleep. In the morning at 6 am the car was missing from the spot. The watchman said he did not see anything. I have filed an FIR at the local police station."},
+    {"id": "C03", "claim_type": "OWN_DAMAGE", "text": "A stray cow suddenly came in front of the car on the highway near Nashik. I braked hard but could not stop and hit it. The front bumper, bonnet and both headlights are broken and the radiator is leaking."},
+    {"id": "C04", "claim_type": "FIRE", "text": "Smoke started coming from the engine while I was waiting at a traffic signal. Within a few minutes the bonnet caught fire. Passers-by helped me put it out with sand but the engine compartment and wiring are completely burnt."},
+    {"id": "C05", "claim_type": "NATURAL_CALAMITY", "text": "Due to the heavy rain last night the basement parking of our society flooded with almost five feet of water. My car was fully submerged for several hours. Now the engine does not start and the interior is full of mud."},
+    {"id": "C06", "claim_type": "GLASS", "text": "A stone thrown up by the tyre of a dumper truck on the Pune Mumbai expressway hit my windscreen. There is a large crack spreading across the driver side and visibility is affected."},
+    {"id": "C07", "claim_type": "THIRD_PARTY", "text": "I was reversing out of the mall parking when I did not see a scooter coming from behind. My car hit the scooter and the rider fell. The scooter's side panel is broken and the rider has a minor injury to his knee."},
+    {"id": "C08", "claim_type": "OWN_DAMAGE", "text": "Someone scratched the entire right side of my car with a key while it was parked outside the office. Both right doors and the rear fender have deep scratches through the paint."},
+    {"id": "C09", "claim_type": "OWN_DAMAGE", "text": "On the ghat road near Lonavala the car skidded on a sharp turn because of oil on the road and hit the crash barrier. The front right wheel, suspension and bumper are damaged and the airbag opened."},
+    {"id": "C10", "claim_type": "THEFT", "text": "My car was stolen from the parking lot of the railway station while I was travelling to Delhi for two days. When I came back the car was not there. The parking attendant has no record of it leaving."},
+    {"id": "D01", "claim_type": "OWN_DAMAGE", "text": "Rear-ended at a signal, bumper broken."},
+    {"id": "D02", "claim_type": "OWN_DAMAGE", "text": "A lorry merging from the service road clipped my car's passenger side on the flyover. Two doors are dented and the mirror housing cracked."},
+    {"id": "D03", "claim_type": "THEFT", "text": "Car taken from the street in front of my house overnight. Neighbours' CCTV shows two men opening it around 3 am. Police complaint registered the same morning."},
+    {"id": "D04", "claim_type": "NATURAL_CALAMITY", "text": "Water entered the car during the cyclone while it stood in an open lot near the beach. Seats, carpets and electronics are soaked and the battery is dead."},
+    {"id": "D05", "claim_type": "OWN_DAMAGE", "text": "Hit a buffalo crossing the state highway at dusk. Bonnet folded, grille and one headlamp gone, coolant on the road."},
+    {"id": "D06", "claim_type": "FIRE", "text": "Short circuit under the dashboard while parked at home; the cabin filled with smoke and the dashboard melted before the fire brigade arrived."},
+    {"id": "D07", "claim_type": "GLASS", "text": "Windscreen cracked after a small pebble struck it on the ring road. Crack is about ten centimetres near the bottom."},
+    {"id": "D08", "claim_type": "OWN_DAMAGE", "text": "Car slid into a ditch in the rain on a village road and the underbody and front bumper were damaged when it was pulled out."}
+  ],
+  "queries": [
+    {"id": "Q01", "expected": ["C01"], "text": "While driving on the Western Express Highway near Goregaon a truck suddenly changed lanes without indicator and hit the left side of my car. The left doors and side mirror are badly damaged. The truck driver ran away before I could note the number."},
+    {"id": "Q02", "expected": ["C02"], "text": "I parked my car outside my building in Indiranagar at around 10 pm and went to sleep. In the morning at 7 am the car was missing from the spot. The watchman said he did not see anything. I have filed an FIR at the nearby police station."},
+    {"id": "Q03", "expected": ["C03"], "text": "A stray buffalo suddenly came in front of the car on the highway near Satara. I braked hard but could not stop and hit it. The front bumper, bonnet and both headlights are broken and the radiator is leaking."},
+    {"id": "Q04", "expected": ["C04"], "text": "Smoke started coming from the engine while I was waiting at a red light. Within a few minutes the bonnet caught fire. People nearby helped me put it out with sand but the engine compartment and wiring are completely burnt."},
+    {"id": "Q05", "expected": ["C05"], "text": "Due to the heavy rain last night the basement parking of our society flooded with almost four feet of water. My car was fully submerged for many hours. Now the engine does not start and the interior is full of mud."},
+    {"id": "Q06", "expected": ["C06"], "text": "A stone thrown up by the tyre of a dumper truck on the Mumbai Nashik highway hit my windscreen. There is a large crack spreading across the driver side and visibility is affected."},
+    {"id": "Q07", "expected": ["C07"], "text": "I was reversing out of the hospital parking when I did not see a scooter coming from behind. My car hit the scooter and the rider fell. The scooter's side panel is broken and the rider has a minor injury to her knee."},
+    {"id": "Q08", "expected": ["C08"], "text": "Someone scratched the entire left side of my car with a key while it was parked outside the gym. Both left doors and the rear fender have deep scratches through the paint."},
+    {"id": "Q09", "expected": ["C09"], "text": "On the ghat road near Mahabaleshwar the car skidded on a sharp turn because of oil on the road and hit the crash barrier. The front left wheel, suspension and bumper are damaged and the airbag opened."},
+    {"id": "Q10", "expected": ["C10"], "text": "My car was stolen from the parking lot of the airport while I was travelling to Chennai for three days. When I came back the car was not there. The parking attendant has no record of it leaving."},
+    {"id": "Q11", "expected": [], "text": "Another car hit mine from behind while I was stopped at a junction and the rear bumper cracked."},
+    {"id": "Q12", "expected": [], "text": "During the monsoon the underpass near my office filled with water and my car stalled inside it. The engine took in water."}
+  ]
+}

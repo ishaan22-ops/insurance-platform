@@ -1,0 +1,360 @@
+<title>Insurance Platform Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one wide system diagram (clients → proxy → six services → event bus → shared/AI), then claim journey and decisions */
+:root {
+  --bg: #f5f7f9;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #56636f;
+  --line: #3b4a58;
+  --rule: #d5dce2;
+  --lane: #eef2f5;
+  --accent: #0f6e78;
+  --n-event: #dcecf7;
+  --n-proc: #ffffff;
+  --n-store: #dcefe2;
+  --n-llm: #e8e2f6;
+  --llm-line: #6a4fb3;
+  --bus: #fbefd6;
+  --bus-line: #9a6a12;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11171d; --surface: #182029; --fg: #e3e9ee; --muted: #98a6b2; --line: #9fb0be; --rule: #2c3844; --lane: #151d25; --accent: #5cc2cc;
+    --n-event: #1b3346; --n-proc: #1c2630; --n-store: #1b3a2a; --n-llm: #2e2748; --llm-line: #b4a1f0; --bus: #3a2e15; --bus-line: #e0b456;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11171d; --surface: #182029; --fg: #e3e9ee; --muted: #98a6b2; --line: #9fb0be; --rule: #2c3844; --lane: #151d25; --accent: #5cc2cc;
+  --n-event: #1b3346; --n-proc: #1c2630; --n-store: #1b3a2a; --n-llm: #2e2748; --llm-line: #b4a1f0; --bus: #3a2e15; --bus-line: #e0b456;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1340px; margin: 0 auto; padding-block: 40px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.15; text-wrap: balance; font-weight: 700; }
+.lede { margin: 0; max-width: 72ch; color: var(--muted); }
+code { font-family: var(--font-mono); font-size: .88em; }
+.figure { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow-x: auto; }
+.figure svg { display: block; min-width: 1080px; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
+.ln { width: 22px; height: 0; border-top: 2px solid var(--line); }
+h2 { margin: 0 0 12px; font-size: 18px; text-wrap: balance; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 32px; }
+.cols > section { min-width: 0; }
+ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; max-width: 70ch; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.source { font-size: 13px; color: var(--muted); }
+
+/* SVG */
+svg text { font-family: var(--font-sans); fill: var(--fg); }
+svg .t { font-size: 14px; font-weight: 600; }
+svg .s { font-size: 12px; fill: var(--muted); }
+svg .m { font-family: var(--font-mono); font-size: 11px; fill: var(--fg); }
+svg .mm { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+svg .cap { font-size: 10px; font-weight: 600; letter-spacing: .08em; fill: var(--muted); }
+svg .el { font-size: 11px; fill: var(--muted); font-style: italic; }
+svg .node { stroke: var(--line); stroke-width: 1.3; }
+svg .ev { fill: var(--n-event); }
+svg .pr { fill: var(--n-proc); }
+svg .st { fill: var(--n-store); }
+svg .llm { fill: var(--n-llm); stroke: var(--llm-line); }
+svg .bus { fill: var(--bus); stroke: var(--bus-line); stroke-width: 1.5; }
+svg .bus-t { font-size: 14px; font-weight: 700; }
+svg .div { stroke: var(--rule); stroke-width: 1; }
+svg .edge { stroke: var(--line); stroke-width: 1.6; fill: none; }
+svg .arrow { marker-end: url(#arr); }
+svg .evt { stroke: var(--bus-line); stroke-width: 1.6; fill: none; }
+svg .ai { stroke: var(--llm-line); stroke-width: 1.8; fill: none; stroke-dasharray: 6 4; marker-end: url(#arr-l); }
+svg .halo { stroke: var(--bus); stroke-width: 7; fill: none; }
+svg .chip { fill: var(--n-llm); stroke: var(--llm-line); stroke-width: 1; }
+svg .chip-t { font-size: 11px; font-weight: 600; fill: var(--fg); }
+svg .dbchip { fill: var(--n-store); stroke: var(--line); stroke-width: 1; }
+svg #arr path { fill: var(--line); }
+svg #arr-b path { fill: var(--bus-line); }
+svg #arr-l path { fill: var(--llm-line); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">insurance-platform · docs/architecture.md · service-map.md · event-flow.md</div>
+    <h1>Insurance platform architecture</h1>
+    <p class="lede">A motor-insurance platform built as six event-driven FastAPI microservices. Each service owns its own database. Synchronous REST answers questions that need an immediate reply, and every state change travels as an event on RabbitMQ. A React UI reaches all services through one origin. In Azure, claim files and the similar-claim index live in Blob Storage, and the AI agents call gpt-5-nano on Microsoft Foundry.</p>
+  </header>
+
+  <div class="figure" role="figure" aria-label="System architecture: browser and proxy, six services with their databases and events, RabbitMQ event bus, shared library, and an Azure group holding Microsoft Foundry (gpt-5-nano) and Azure Blob Storage (claim-documents, fraud-narratives)">
+    <svg viewBox="0 0 1320 860" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z"/></marker>
+        <marker id="arr-b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z"/></marker>
+        <marker id="arr-l" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z"/></marker>
+      </defs>
+
+      <!-- Top row: clients and edge -->
+      <rect x="30" y="30" width="190" height="80" rx="8" class="node ev"/>
+      <text x="125" y="58" text-anchor="middle" class="t">Users</text>
+      <text x="125" y="78" text-anchor="middle" class="s">Customer: quote, buy, claim</text>
+      <text x="125" y="95" text-anchor="middle" class="s">Adjuster: review, decide</text>
+
+      <rect x="270" y="30" width="220" height="80" rx="8" class="node pr"/>
+      <text x="380" y="58" text-anchor="middle" class="t">Web UI</text>
+      <text x="380" y="78" text-anchor="middle" class="s">React 19 + TypeScript (Vite)</text>
+      <text x="380" y="95" text-anchor="middle" class="s">customer and adjuster views</text>
+
+      <rect x="540" y="30" width="260" height="80" rx="8" class="node pr"/>
+      <text x="670" y="58" text-anchor="middle" class="t">nginx :8080 / Vite proxy</text>
+      <text x="670" y="78" text-anchor="middle" class="s">one origin, routes /api/v1/* by prefix</text>
+      <text x="670" y="95" text-anchor="middle" class="s">no CORS surface (ADR-012)</text>
+
+      <rect x="850" y="30" width="440" height="80" rx="8" fill="none" stroke="var(--rule)" stroke-dasharray="5 4"/>
+      <text x="870" y="56" class="cap">AUTH</text>
+      <text x="870" y="76" class="s">customer-service issues HS256 JWTs at login.</text>
+      <text x="870" y="94" class="s">Every service verifies them locally with no auth round-trip (ADR-002).</text>
+
+      <path d="M220 70 H268" class="edge arrow"/>
+      <path d="M490 70 H538" class="edge arrow"/>
+
+      <!-- REST fan -->
+      <path d="M670 110 V160" class="edge"/>
+      <path d="M110 160 H1210" class="edge"/>
+      <text x="680" y="148" class="el">REST + JWT</text>
+      <path d="M110 160 V198" class="edge arrow"/>
+      <path d="M330 160 V198" class="edge arrow"/>
+      <path d="M550 160 V198" class="edge arrow"/>
+      <path d="M770 160 V198" class="edge arrow"/>
+      <path d="M990 160 V198" class="edge arrow"/>
+      <path d="M1210 160 V198" class="edge arrow"/>
+
+      <!-- Service columns: x = 30, 250, 470, 690, 910, 1130 ; w = 160 ; y 200–500 -->
+      <!-- 1 policy -->
+      <g>
+        <rect x="30" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="110" y="226" text-anchor="middle" class="t">policy-service</text>
+        <text x="110" y="244" text-anchor="middle" class="mm">:8002 · API</text>
+        <text x="110" y="264" text-anchor="middle" class="s">quotes, premium, buy,</text>
+        <text x="110" y="280" text-anchor="middle" class="s">cancel, renew, expiry</text>
+        <line x1="42" y1="294" x2="178" y2="294" class="div"/>
+        <text x="42" y="310" class="cap">PUBLISHES</text>
+        <text x="42" y="325" class="m">policy.purchased</text>
+        <text x="42" y="339" class="m">policy.cancelled</text>
+        <text x="42" y="353" class="m">policy.renewed</text>
+        <text x="42" y="372" class="cap">CONSUMES</text>
+        <text x="42" y="387" class="mm">none</text>
+        <rect x="42" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="110" y="479" text-anchor="middle" class="m">policy.db</text>
+      </g>
+      <!-- 2 claim -->
+      <g>
+        <rect x="250" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="330" y="226" text-anchor="middle" class="t">claim-service</text>
+        <text x="330" y="244" text-anchor="middle" class="mm">:8003 · API + consumer</text>
+        <text x="330" y="264" text-anchor="middle" class="s">intake rules, lifecycle,</text>
+        <text x="330" y="280" text-anchor="middle" class="s">audit, adjuster decisions</text>
+        <line x1="262" y1="294" x2="398" y2="294" class="div"/>
+        <text x="262" y="310" class="cap">PUBLISHES</text>
+        <text x="262" y="325" class="m">claim.submitted</text>
+        <text x="262" y="339" class="m">claim.status_changed</text>
+        <text x="262" y="372" class="cap">CONSUMES</text>
+        <text x="262" y="387" class="m">document.validated</text>
+        <text x="262" y="401" class="m">fraud.assessed</text>
+        <rect x="262" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="330" y="479" text-anchor="middle" class="m">claim.db</text>
+      </g>
+      <!-- 3 document -->
+      <g>
+        <rect x="470" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="550" y="226" text-anchor="middle" class="t">document-service</text>
+        <text x="550" y="244" text-anchor="middle" class="mm">:8004 · API</text>
+        <text x="550" y="264" text-anchor="middle" class="s">upload ≤ 10 MB, checksum,</text>
+        <text x="550" y="280" text-anchor="middle" class="s">type checks, validation</text>
+        <line x1="482" y1="294" x2="618" y2="294" class="div"/>
+        <text x="482" y="310" class="cap">PUBLISHES</text>
+        <text x="482" y="325" class="m">document.uploaded</text>
+        <text x="482" y="339" class="m">document.validated</text>
+        <text x="482" y="372" class="cap">CONSUMES</text>
+        <text x="482" y="387" class="mm">none</text>
+        <rect x="482" y="424" width="136" height="26" rx="13" class="chip"/>
+        <text x="550" y="441" text-anchor="middle" class="chip-t">Doc Validation agent</text>
+        <rect x="482" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="550" y="479" text-anchor="middle" class="m">document.db</text>
+      </g>
+      <!-- 4 customer -->
+      <g>
+        <rect x="690" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="770" y="226" text-anchor="middle" class="t">customer-service</text>
+        <text x="770" y="244" text-anchor="middle" class="mm">:8001 · API</text>
+        <text x="770" y="264" text-anchor="middle" class="s">registration, login,</text>
+        <text x="770" y="280" text-anchor="middle" class="s">profile · JWT issuer</text>
+        <line x1="702" y1="294" x2="838" y2="294" class="div"/>
+        <text x="702" y="310" class="cap">PUBLISHES</text>
+        <text x="702" y="325" class="m">customer.registered</text>
+        <text x="702" y="339" class="m">customer.updated</text>
+        <text x="702" y="372" class="cap">CONSUMES</text>
+        <text x="702" y="387" class="mm">none</text>
+        <rect x="702" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="770" y="479" text-anchor="middle" class="m">customer.db</text>
+      </g>
+      <!-- 5 notification -->
+      <g>
+        <rect x="910" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="990" y="226" text-anchor="middle" class="t">notification-service</text>
+        <text x="990" y="244" text-anchor="middle" class="mm">:8006 · API + consumer</text>
+        <text x="990" y="264" text-anchor="middle" class="s">events → customer inbox,</text>
+        <text x="990" y="280" text-anchor="middle" class="s">pluggable email / SMS</text>
+        <line x1="922" y1="294" x2="1058" y2="294" class="div"/>
+        <text x="922" y="310" class="cap">PUBLISHES</text>
+        <text x="922" y="325" class="mm">none</text>
+        <text x="922" y="372" class="cap">CONSUMES</text>
+        <text x="922" y="387" class="m">customer.*</text>
+        <text x="922" y="401" class="m">policy.* · claim.*</text>
+        <text x="922" y="415" class="m">fraud.assessed</text>
+        <rect x="922" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="990" y="479" text-anchor="middle" class="m">notification.db</text>
+      </g>
+      <!-- 6 fraud -->
+      <g>
+        <rect x="1130" y="200" width="160" height="300" rx="8" class="node pr"/>
+        <text x="1210" y="226" text-anchor="middle" class="t">fraud-service</text>
+        <text x="1210" y="244" text-anchor="middle" class="mm">:8005 · API + 2 consumers</text>
+        <text x="1210" y="264" text-anchor="middle" class="s">classification, risk score,</text>
+        <text x="1210" y="280" text-anchor="middle" class="s">review-required decision</text>
+        <line x1="1142" y1="294" x2="1278" y2="294" class="div"/>
+        <text x="1142" y="310" class="cap">PUBLISHES</text>
+        <text x="1142" y="325" class="m">fraud.assessed</text>
+        <text x="1142" y="372" class="cap">CONSUMES</text>
+        <text x="1142" y="387" class="m">claim.submitted</text>
+        <text x="1142" y="401" class="m">document.validated</text>
+        <text x="1142" y="415" class="m">claim.status_changed</text>
+        <rect x="1142" y="424" width="136" height="26" rx="13" class="chip"/>
+        <text x="1210" y="441" text-anchor="middle" class="chip-t">Classify + Fraud agents</text>
+        <rect x="1142" y="462" width="136" height="26" rx="5" class="dbchip"/>
+        <text x="1210" y="479" text-anchor="middle" class="m">fraud.db</text>
+      </g>
+
+      <!-- Sync calls in gaps (y 330) -->
+      <path d="M250 340 H192" class="edge arrow"/>
+      <text x="220" y="330" text-anchor="middle" class="el">GET policy</text>
+      <text x="220" y="356" text-anchor="middle" class="el">3 s cap</text>
+      <path d="M470 340 H412" class="edge arrow"/>
+      <text x="440" y="330" text-anchor="middle" class="el">GET claim</text>
+      <text x="440" y="356" text-anchor="middle" class="el">ownership</text>
+      <path d="M630 340 H688" class="edge arrow"/>
+      <text x="660" y="330" text-anchor="middle" class="el">GET me</text>
+      <text x="660" y="356" text-anchor="middle" class="el">name</text>
+
+      <!-- Event bus -->
+      <rect x="30" y="550" width="1260" height="62" rx="10" class="bus"/>
+      <text x="50" y="576" class="bus-t">RabbitMQ · topic exchange insurance.events</text>
+      <text x="50" y="597" class="s">at-least-once · idempotent consumers by event_id · 3 retries → insurance.events.dlq · published after DB commit</text>
+      <text x="1270" y="576" text-anchor="end" class="mm">EVENT_BUS = memory | sqlite | rabbitmq</text>
+
+      <!-- Event stubs: publish (down) at center-14, consume (up) at center+14 -->
+      <path d="M96 500 V548" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M316 500 V548" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M344 550 V502" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M536 500 V548" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M756 500 V548" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M1004 550 V502" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M1196 500 V548" class="evt" marker-end="url(#arr-b)"/>
+      <path d="M1224 550 V502" class="evt" marker-end="url(#arr-b)"/>
+
+      <!-- Bottom row: shared lib, then the Azure group (Foundry + Blob) -->
+      <rect x="30" y="690" width="440" height="125" rx="8" fill="none" stroke="var(--rule)" stroke-dasharray="5 4"/>
+      <text x="50" y="716" class="t">shared/insurance_common</text>
+      <text x="50" y="738" class="mm">auth · events · llm · azure · prompt_safety</text>
+      <text x="50" y="754" class="mm">prompts · db · logging · web · errors</text>
+      <text x="50" y="778" class="s">Cross-cutting code installed into every</text>
+      <text x="50" y="794" class="s">service image. No business logic.</text>
+
+      <rect x="500" y="650" width="790" height="185" rx="10" fill="none" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="6 4"/>
+      <text x="516" y="671" class="cap" style="fill:var(--accent)">MICROSOFT AZURE · SUBSCRIPTION 1 · RESOURCE GROUP SAMPLE · EASTUS</text>
+
+      <rect x="520" y="690" width="340" height="125" rx="8" class="node llm"/>
+      <text x="690" y="716" text-anchor="middle" class="t">Microsoft Foundry</text>
+      <text x="690" y="736" text-anchor="middle" class="mm">Foundry-IshaanVats</text>
+      <text x="690" y="756" text-anchor="middle" class="m">deployment gpt-5-nano · 10K TPM</text>
+      <text x="690" y="778" text-anchor="middle" class="s">OpenAI-compatible /openai/v1 · API key</text>
+      <text x="690" y="796" text-anchor="middle" class="s">20 s timeout · rules fallback on any failure</text>
+
+      <rect x="900" y="690" width="370" height="125" rx="8" class="node st"/>
+      <text x="1085" y="716" text-anchor="middle" class="t">Azure Blob Storage</text>
+      <text x="1085" y="736" text-anchor="middle" class="mm">insclaimstore10369 · private · TLS 1.2</text>
+      <rect x="915" y="748" width="165" height="26" rx="5" class="dbchip"/>
+      <text x="997" y="765" text-anchor="middle" class="m">claim-documents</text>
+      <rect x="1090" y="748" width="165" height="26" rx="5" class="dbchip"/>
+      <text x="1172" y="765" text-anchor="middle" class="m">fraud-narratives</text>
+      <text x="1085" y="798" text-anchor="middle" class="s">connection string · 7-day soft delete</text>
+
+      <!-- Calls into Azure, crossing the bus (halo keeps crossings readable) -->
+      <path d="M580 500 V688" class="halo"/>
+      <path d="M580 500 V688" class="ai"/>
+      <path d="M615 500 V626 H940 V688" class="halo"/>
+      <path d="M615 500 V626 H940 V688" class="edge arrow"/>
+      <path d="M1160 500 V640 H820 V688" class="halo"/>
+      <path d="M1160 500 V640 H820 V688" class="ai"/>
+      <path d="M1262 500 V688" class="halo"/>
+      <path d="M1262 500 V688" class="edge arrow"/>
+      <text x="572" y="682" text-anchor="end" class="el" style="fill:var(--llm-line)">LLM</text>
+      <text x="948" y="682" class="el">files</text>
+      <text x="812" y="682" text-anchor="end" class="el" style="fill:var(--llm-line)">LLM</text>
+      <text x="1254" y="682" text-anchor="end" class="el">index</text>
+    </svg>
+  </div>
+
+  <div class="legend" aria-label="Legend">
+    <span><i class="ln"></i>Synchronous REST</span>
+    <span><i class="ln" style="border-color:var(--bus-line)"></i>Event: down publishes, up consumes</span>
+    <span><i class="ln" style="border-top-style:dashed;border-color:var(--llm-line)"></i>LLM call</span>
+    <span><i class="sw" style="background:var(--n-store)"></i>Service-owned database</span>
+    <span><i class="sw" style="background:var(--n-llm);border-color:var(--llm-line)"></i>AI agent</span>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>A claim, end to end</h2>
+      <ol>
+        <li>The customer submits a claim. claim-service checks with policy-service that the policy is <code>ACTIVE</code> and requires an FIR above ₹50,000, then saves it as <code>SUBMITTED</code>.</li>
+        <li><code>claim.submitted</code> reaches fraud-service and notification-service. fraud-service's index consumer writes the claim's redacted description to the <code>fraud-narratives</code> container.</li>
+        <li>fraud-service finds up to five similar past claims in that index, then classifies the claim and scores the risk with rules plus gpt-5-nano on Foundry. It publishes <code>fraud.assessed</code>.</li>
+        <li>claim-service records the result and sets <code>fraud_review_required</code> above the amount or score threshold (₹1,00,000 or 0.70).</li>
+        <li>The customer uploads documents. document-service stores each file in the private <code>claim-documents</code> container, validates it with rules plus gpt-5-nano, and publishes <code>document.validated</code>.</li>
+        <li>The adjuster moves the claim to <code>IN_REVIEW</code>, then <code>APPROVED</code> or <code>REJECTED</code>. Approval stays blocked while fraud review is outstanding. Each change is published as <code>claim.status_changed</code> and notifies the customer.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>Key decisions</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ADR</th><th>Decision</th></tr></thead>
+          <tbody>
+            <tr><td>001</td><td>Database per service. SQLite in dev.</td></tr>
+            <tr><td>003</td><td>RabbitMQ topic exchange, at-least-once delivery, idempotent consumers</td></tr>
+            <tr><td>005</td><td>AI is a rules + LLM hybrid with a rules fallback</td></tr>
+            <tr><td>007</td><td>Consumers run as separate processes from the same image</td></tr>
+            <tr><td>011</td><td><code>EVENT_BUS=sqlite</code> runs the whole platform without Docker or a broker</td></tr>
+            <tr><td>013</td><td>Claim responses hide fraud data from customers</td></tr>
+            <tr><td>014</td><td>Opt-in similar-claim retrieval inside fraud-service</td></tr>
+            <tr><td>015</td><td>Similar-claim index in Azure Blob; LLM calls on Microsoft Foundry</td></tr>
+            <tr><td>016</td><td>Claim documents in a private Blob container, served only through document-service</td></tr>
+            <tr><td>017</td><td>OpenAI-compatible Foundry models; key or connection string where Entra ID roles are unavailable</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="source">Source: <code>docs/architecture.md</code>, <code>docs/service-map.md</code>, <code>docs/event-flow.md</code>, <code>docker-compose.yml</code>, <code>frontend/nginx.conf</code>. fraud-service consumes <code>claim.status_changed</code> only for similar-claim retrieval (ADR-014). Azure resources as deployed on 2 Dec 2026; every service still runs fully local with <code>STORAGE_BACKEND=local</code> and <code>LLM_ENABLED=false</code>.</p>
+</div>

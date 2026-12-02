@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="650" viewBox="0 0 1120 650" role="img" aria-labelledby="title desc">
+  <title id="title">Similar-claim retrieval architecture</title>
+  <desc id="desc">Claim events build a screened, redacted narrative index owned by fraud-service. Fraud assessments retrieve up to five similar narratives and pass them as untrusted context to the Fraud Detection Agent. Retrieval is disabled by default.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      text { font-family: Segoe UI, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 24px; font-weight: 700; }
+      .group-title { font-size: 17px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 600; }
+      .small { font-size: 13px; }
+      .node { stroke: #334155; stroke-width: 1.5; rx: 12; }
+      .event { fill: #e0f2fe; }
+      .processing { fill: #fef3c7; }
+      .storage { fill: #dcfce7; }
+      .agent { fill: #ede9fe; }
+      .flag { fill: #fee2e2; stroke: #991b1b; stroke-width: 1.5; rx: 12; }
+      .edge { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 7 6; }
+      .boundary { fill: #f8fafc; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 8 6; rx: 18; }
+    </style>
+  </defs>
+  <rect width="1120" height="650" fill="#ffffff"/>
+  <text x="560" y="42" text-anchor="middle" class="title">Similar-claim retrieval architecture</text>
+
+  <rect x="34" y="76" width="1052" height="262" class="boundary"/>
+  <text x="58" y="106" class="group-title">Asynchronous indexing — fraud-service owns the data</text>
+
+  <rect x="62" y="148" width="170" height="76" class="node event"/>
+  <text x="147" y="178" text-anchor="middle" class="label">claim-service</text>
+  <text x="147" y="201" text-anchor="middle" class="small">submitted / status events</text>
+
+  <rect x="290" y="148" width="155" height="76" class="node event"/>
+  <text x="367" y="178" text-anchor="middle" class="label">Event bus</text>
+  <text x="367" y="201" text-anchor="middle" class="small">at-least-once delivery</text>
+
+  <rect x="502" y="148" width="180" height="76" class="node processing"/>
+  <text x="592" y="178" text-anchor="middle" class="label">Fraud consumer</text>
+  <text x="592" y="201" text-anchor="middle" class="small">idempotent event handling</text>
+
+  <rect x="738" y="134" width="150" height="100" class="node processing"/>
+  <text x="813" y="169" text-anchor="middle" class="label">Screen + redact</text>
+  <text x="813" y="192" text-anchor="middle" class="small">untrusted description</text>
+  <text x="813" y="213" text-anchor="middle" class="small">no direct identifiers</text>
+
+  <rect x="926" y="134" width="132" height="100" class="node processing"/>
+  <text x="992" y="169" text-anchor="middle" class="label">Local vectors</text>
+  <text x="992" y="192" text-anchor="middle" class="small">hashed n-grams</text>
+  <text x="992" y="213" text-anchor="middle" class="small">versioned</text>
+
+  <path d="M232 186 H290" class="edge"/>
+  <text x="261" y="174" text-anchor="middle" class="small">events</text>
+  <path d="M445 186 H502" class="edge"/>
+  <path d="M682 186 H738" class="edge"/>
+  <path d="M888 186 H926" class="edge"/>
+
+  <rect x="748" y="260" width="270" height="55" class="node storage"/>
+  <text x="883" y="284" text-anchor="middle" class="label">fraud.db narrative index</text>
+  <text x="883" y="304" text-anchor="middle" class="small">sanitized text, vector, type, outcome label</text>
+  <path d="M992 234 V260" class="edge"/>
+  <path d="M682 213 C700 290 716 288 748 288" class="edge"/>
+  <text x="706" y="271" text-anchor="middle" class="small">terminal outcome only</text>
+
+  <rect x="34" y="366" width="1052" height="246" class="boundary"/>
+  <text x="58" y="396" class="group-title">Assessment — retrieval is optional context, never a decision</text>
+
+  <rect x="62" y="448" width="175" height="82" class="node event"/>
+  <text x="149" y="479" text-anchor="middle" class="label">Current claim</text>
+  <text x="149" y="503" text-anchor="middle" class="small">screened narrative</text>
+
+  <rect x="300" y="448" width="192" height="82" class="node processing"/>
+  <text x="396" y="479" text-anchor="middle" class="label">Top-five retrieval</text>
+  <text x="396" y="503" text-anchor="middle" class="small">cosine score, exclude self</text>
+
+  <rect x="556" y="448" width="205" height="82" class="node processing"/>
+  <text x="658" y="479" text-anchor="middle" class="label">Untrusted context</text>
+  <text x="658" y="503" text-anchor="middle" class="small">opaque refs, sanitized text</text>
+
+  <rect x="826" y="448" width="216" height="82" class="node agent"/>
+  <text x="934" y="479" text-anchor="middle" class="label">Fraud Detection Agent</text>
+  <text x="934" y="503" text-anchor="middle" class="small">rules + validated LLM signal</text>
+
+  <path d="M237 489 H300" class="edge"/>
+  <path d="M492 489 H556" class="edge"/>
+  <path d="M761 489 H826" class="edge"/>
+  <path d="M883 315 C883 365 396 360 396 448" class="edge"/>
+
+  <rect x="352" y="554" width="380" height="42" class="flag"/>
+  <text x="542" y="581" text-anchor="middle" class="label">RAG_ENABLED=false by default; failures continue without retrieval</text>
+  <path d="M542 554 V538" class="edge dashed"/>
+  <text x="560" y="635" text-anchor="middle" class="small">Similarity is advisory; only authorized staff see fraud assessments. Customer claim paths expose no retrieved data.</text>
+</svg>

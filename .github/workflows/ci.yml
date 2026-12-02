@@ -1,0 +1,269 @@
+# Quality gates (Phase 8): lint → unit → integration → API contract → AI harness → security → docker.
+# Each stage needs the previous one, so a failure stops the pipeline at the first broken gate.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live_evals:
+        description: "Also run AI evals against the real Claude API (needs ANTHROPIC_API_KEY secret)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  lint:
+    name: 1. Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt -e shared
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Spec traceability (every test scenario has a test)
+        run: python scripts/check_traceability.py
+      - name: Generated Promptfoo files are up to date
+        run: |
+          python scripts/gen_promptfoo_tests.py
+          git diff --exit-code -- tests/ai-evals/promptfoo
+
+  frontend:
+    name: 1b. Frontend typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  unit:
+    name: 2. Unit tests (${{ matrix.service }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [customer-service, policy-service, claim-service, document-service, fraud-service, notification-service, shared]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt -e shared
+      - name: Service unit tests
+        if: matrix.service != 'shared'
+        working-directory: services/${{ matrix.service }}
+        run: pytest -m unit -q
+      - name: Shared library unit tests
+        if: matrix.service == 'shared'
+        run: pytest tests/unit -m unit -q
+
+  integration:
+    name: 3. Integration tests (${{ matrix.service }})
+    needs: unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [customer-service, policy-service, claim-service, document-service, fraud-service, notification-service, cross-service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt -e shared
+      - name: Full service suite with coverage gate (≥ 85 %)
+        if: matrix.service != 'cross-service'
+        working-directory: services/${{ matrix.service }}
+        run: pytest -q --cov --cov-report=term-missing --cov-report=xml
+      - name: Cross-service journeys and latency budgets
+        if: matrix.service == 'cross-service'
+        run: pytest tests/integration tests/performance -q
+      - uses: actions/upload-artifact@v4
+        if: matrix.service != 'cross-service'
+        with:
+          name: coverage-${{ matrix.service }}
+          path: services/${{ matrix.service }}/coverage.xml
+
+  e2e:
+    name: 3b. End-to-end (all processes + UI)
+    needs: [integration, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements-dev.txt -e shared
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - name: Start platform (SQLite event bus) and UI
+        run: |
+          python scripts/dev.py --reset > dev.log 2>&1 &
+          (cd frontend && npx vite --port 5173 --strictPort > ../vite.log 2>&1 &)
+          for i in $(seq 1 60); do
+            grep -q "Platform running" dev.log && curl -sf localhost:5173 >/dev/null && exit 0
+            sleep 2
+          done
+          cat dev.log vite.log; exit 1
+      - name: API smoke through the UI origin
+        run: python scripts/e2e_smoke.py
+      - name: UI journey (customer + adjuster)
+        working-directory: frontend
+        env:
+          E2E_BASE: http://localhost:5173
+        run: npx vitest run src/e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-logs
+          path: |
+            dev.log
+            vite.log
+            .dev/logs/
+
+  contract:
+    name: 4. API contract tests
+    needs: [integration, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt -e shared
+      - run: pytest tests/api-contract -m contract -q
+
+  harness:
+    name: 5. AI harness evaluation
+    needs: contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt -e shared
+      - name: Accuracy, precision, latency, hallucination, cost and regression gates (rules path)
+        run: pytest tests/ai-evals -m aieval -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-reports
+          path: tests/ai-evals/reports/
+
+  harness-live:
+    name: 5b. AI harness evaluation (live Claude)
+    needs: harness
+    if: github.event_name == 'workflow_dispatch' && inputs.live_evals
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      EVAL_LIVE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements-dev.txt -e shared
+      - name: Pytest + DeepEval gates against the real model
+        run: pytest tests/ai-evals -m aieval -q
+      - name: Promptfoo prompt regression
+        run: npx --yes promptfoo@latest eval -c tests/ai-evals/promptfoo/promptfooconfig.yaml --no-cache
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-reports-live
+          path: tests/ai-evals/reports/
+
+  security:
+    name: 6. Security scan
+    needs: harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Bandit (static analysis, production code)
+        run: bandit -r services shared -x '*/tests/*' -ll
+      - name: pip-audit (known vulnerable dependencies)
+        run: |
+          for req in services/*/requirements.txt; do
+            echo "::group::$req"
+            pip-audit -r "$req" --progress-spinner off
+            echo "::endgroup::"
+          done
+
+  docker:
+    name: 7. Docker build (${{ matrix.service }})
+    needs: security
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [customer-service, policy-service, claim-service, document-service, fraud-service, notification-service, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        run: |
+          if [ "${{ matrix.service }}" = frontend ]; then
+            docker build -t insurance/frontend:${{ github.sha }} frontend
+          else
+            docker build -f services/${{ matrix.service }}/Dockerfile -t insurance/${{ matrix.service }}:${{ github.sha }} .
+          fi
+      - name: Smoke test (container starts and reports healthy)
+        if: matrix.service != 'frontend'  # nginx needs the API hosts; covered by the e2e job
+        run: |
+          docker run -d --name svc -e ENV=dev insurance/${{ matrix.service }}:${{ github.sha }}
+          for i in $(seq 1 45); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' svc)
+            [ "$status" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker logs svc
+          exit 1

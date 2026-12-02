@@ -1,0 +1,13 @@
+# Everything needed to lint and test the whole repository (CI and local dev).
+-r services/customer-service/requirements.txt
+-r services/policy-service/requirements.txt
+-r services/claim-service/requirements.txt
+-r services/document-service/requirements.txt
+-r services/fraud-service/requirements.txt
+-r services/notification-service/requirements.txt
+pytest>=8.2
+pytest-cov>=5.0
+ruff>=0.6
+bandit>=1.7
+pip-audit>=2.7
+deepeval>=1.0

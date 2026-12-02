@@ -1,0 +1,144 @@
+# Full local stack: RabbitMQ, six APIs, the three event consumers and the UI (http://localhost:8080).
+#   JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
+# Set LLM_ENABLED=true and ANTHROPIC_API_KEY to switch the AI agents from rules-only to Claude.
+# Claude on Microsoft Foundry instead: LLM_PROVIDER=foundry ANTHROPIC_FOUNDRY_RESOURCE=<resource>.
+# Similar-claim retrieval: RAG_ENABLED=true; NARRATIVE_STORE=blob + AZURE_STORAGE_ACCOUNT_URL for
+# Azure Blob Storage. Azure access uses Entra ID (DefaultAzureCredential): managed identity when
+# deployed to Azure; for these local containers add an env_file with a service principal's
+# AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_CLIENT_SECRET to the fraud and document services
+# (ADR-015). Running outside containers (scripts/dev.py) simply uses `az login`.
+
+x-common-env: &common-env
+  ENV: dev
+  EVENT_BUS: rabbitmq
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+  JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+  LOG_LEVEL: INFO
+
+x-ai-env: &ai-env
+  LLM_ENABLED: ${LLM_ENABLED:-false}
+  LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+  LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+  LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_FOUNDRY_RESOURCE: ${ANTHROPIC_FOUNDRY_RESOURCE:-}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_RESPONSE_FORMAT: ${LLM_RESPONSE_FORMAT:-json_object}
+  LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-5}
+
+x-rag-env: &rag-env
+  RAG_ENABLED: ${RAG_ENABLED:-false}
+  NARRATIVE_STORE: ${NARRATIVE_STORE:-local}
+  NARRATIVE_STORE_PATH: /srv/data/narratives
+  AZURE_STORAGE_ACCOUNT_URL: ${AZURE_STORAGE_ACCOUNT_URL:-}
+  NARRATIVE_CONTAINER: ${NARRATIVE_CONTAINER:-fraud-narratives}
+  AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+
+x-needs-broker: &needs-broker
+  rabbitmq: {condition: service_healthy}
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 5
+
+  customer-service:
+    build: {context: ., dockerfile: services/customer-service/Dockerfile}
+    ports: ["8001:8001"]
+    environment: *common-env
+    volumes: ["customer-data:/srv/data"]
+    depends_on: *needs-broker
+
+  policy-service:
+    build: {context: ., dockerfile: services/policy-service/Dockerfile}
+    ports: ["8002:8002"]
+    environment: *common-env
+    volumes: ["policy-data:/srv/data"]
+    depends_on: *needs-broker
+
+  claim-service:
+    build: {context: ., dockerfile: services/claim-service/Dockerfile}
+    ports: ["8003:8003"]
+    environment:
+      <<: *common-env
+      POLICY_SERVICE_URL: http://policy-service:8002
+    volumes: ["claim-data:/srv/data"]
+    depends_on: *needs-broker
+
+  claim-consumer:
+    build: {context: ., dockerfile: services/claim-service/Dockerfile}
+    command: ["python", "-m", "app.consumer"]
+    environment: *common-env
+    volumes: ["claim-data:/srv/data"]
+    depends_on: *needs-broker
+
+  document-service:
+    build: {context: ., dockerfile: services/document-service/Dockerfile}
+    ports: ["8004:8004"]
+    environment:
+      <<: [*common-env, *ai-env]
+      CLAIM_SERVICE_URL: http://claim-service:8003
+      CUSTOMER_SERVICE_URL: http://customer-service:8001
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      AZURE_STORAGE_ACCOUNT_URL: ${AZURE_STORAGE_ACCOUNT_URL:-}
+      DOCUMENTS_CONTAINER: ${DOCUMENTS_CONTAINER:-claim-documents}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+    volumes: ["document-data:/srv/data"]
+    depends_on: *needs-broker
+
+  fraud-service:
+    build: {context: ., dockerfile: services/fraud-service/Dockerfile}
+    ports: ["8005:8005"]
+    environment:
+      <<: [*common-env, *ai-env, *rag-env]
+    volumes: ["fraud-data:/srv/data"]
+    depends_on: *needs-broker
+
+  fraud-consumer:
+    build: {context: ., dockerfile: services/fraud-service/Dockerfile}
+    command: ["python", "-m", "app.consumer"]
+    environment:
+      <<: [*common-env, *ai-env, *rag-env]
+    volumes: ["fraud-data:/srv/data"]
+    depends_on: *needs-broker
+
+  fraud-index-consumer:
+    build: {context: ., dockerfile: services/fraud-service/Dockerfile}
+    command: ["python", "-m", "app.index_consumer"]
+    environment:
+      <<: [*common-env, *ai-env, *rag-env]
+    volumes: ["fraud-data:/srv/data"]
+    depends_on: *needs-broker
+
+  notification-service:
+    build: {context: ., dockerfile: services/notification-service/Dockerfile}
+    ports: ["8006:8006"]
+    environment: *common-env
+    volumes: ["notification-data:/srv/data"]
+    depends_on: *needs-broker
+
+  notification-consumer:
+    build: {context: ., dockerfile: services/notification-service/Dockerfile}
+    command: ["python", "-m", "app.consumer"]
+    environment: *common-env
+    volumes: ["notification-data:/srv/data"]
+    depends_on: *needs-broker
+
+  frontend:
+    build: {context: frontend}
+    ports: ["8080:8080"]
+    depends_on: [customer-service, policy-service, claim-service, document-service,
+                 fraud-service, notification-service]
+
+volumes:
+  customer-data:
+  policy-data:
+  claim-data:
+  document-data:
+  fraud-data:
+  notification-data:
