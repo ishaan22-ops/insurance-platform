@@ -16,3 +16,4 @@ tests/ai-evals/reports/
 .dev/
 node_modules/
 frontend/dist/
+*.egg-info/
